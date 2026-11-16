@@ -1,0 +1,10 @@
+[Unit]
+After=default.target
+Requires=dnsmasq.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash --PROJECT_DIR--/start_iface
+
+[Install]
+WantedBy=default.target

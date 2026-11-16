@@ -1,0 +1,46 @@
+
+escape_sed_repl() {
+    printf '%s' "$1" | sed 's/[&|\/]/\\&/g'
+}
+substitute_in_template_file() {
+	local filename="${1}"
+    local -n params="${2}"
+	for key in "${!params[@]}"; do
+		if [[ "${params[${key}]}" =~ $'\n' ]]; then
+			sed -i -e "/${key}/{r /dev/stdin" -e "d;}" <<< "${params[${key}]}" "${filename}"
+		else
+			sed -i "s/${key}/$(escape_sed_repl "${params[${key}]}")/g" "${filename}"
+		fi
+    done
+}
+
+compose_host_ip_address() {
+	local network=${1}
+	local host_number=${2}
+	local a b c d prefix
+	IFS='.' read -r a b c d prefix <<< "${network//\//.}"
+
+	if (( prefix < 1  ||  prefix > 31
+		||  host_number < 0 ||  host_number >= 2**(32 - prefix) )); then
+		return 1
+	fi
+
+	local ip=$(( (a << 24) | (b << 16) | (c << 8) | d ))
+	local mask=$(( (0xFFFFFFFF << (32 - prefix)) & 0xFFFFFFFF ))
+	local result=$(( (ip & mask) + host_number ))
+	printf "%d.%d.%d.%d/${prefix}\n" \
+		$(( (result >> 24) & 255 )) \
+		$(( (result >> 16) & 255 )) \
+		$(( (result >> 8) & 255 )) \
+		$(( result & 255 ))
+}
+
+host_number_from_ip() {
+	local network=${1}
+	local a b c d prefix
+	IFS='.' read -r a b c d prefix <<< "${network//\//.}"
+
+	local ip=$(( (a << 24) | (b << 16) | (c << 8) | d ))
+	mask=$(( (1 << (32-prefix)) - 1 ))
+	printf '%d' $(( ip & mask ))
+}

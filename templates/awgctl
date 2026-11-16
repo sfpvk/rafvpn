@@ -1,0 +1,201 @@
+#!/bin/bash
+
+g_start='2022-02-24'
+g_days=$(( ( $(date +%s) - $(date -d "${g_start}" +%s) ) / 86400 ))
+
+g_project_name="--PROJECT_NAME--"
+g_localstatedir="--LOCAL_STATE_DIR--"
+g_vpn_iface_name="--VPN_IFACE_NAME--"
+g_project_dir="${g_localstatedir}/${g_project_name}/${g_vpn_iface_name}"
+g_host_config_dir="${g_project_dir}/host_configs"
+g_host_ips_file="${g_project_dir}/host_ips"
+g_network="--NETWORK--"
+g_unconditional_forward_prefix="--UNCONDITIONAL_FORWARD_PREFIX--"
+g_client_range_begin=$(echo "2^(32-${g_unconditional_forward_prefix})" | bc)
+g_server_config_file="${g_project_dir}/iface.conf"
+g_desktop_mtu="--DESKTOP_MTU--"
+g_phone_mtu="--PHONE_MTU--"
+
+source "${g_project_dir}/function_library"
+
+
+add__host_ip() {
+	touch "${g_host_ips_file}"
+	local host_number=${g_client_range_begin}
+	while IFS= read -r line; do
+		if (( line != host_number )); then
+			break
+		fi
+		(( ++host_number ))
+	done < "${g_host_ips_file}"
+
+	local host_ip
+	if ! host_ip=$(compose_host_ip_address "${g_network}" ${host_number}); then
+		return 1
+	fi
+
+	echo ${host_number} >> "${g_host_ips_file}"
+	sort -n -o "${g_host_ips_file}" "${g_host_ips_file}"
+	echo ${host_ip}
+}
+
+add() {
+	local l_name=
+	local l_cp=1
+	local l_desktop_config=1
+	local l_mtu="${g_phone_mtu}"
+	while getopts "cdn:" opt; do
+		case $opt in
+			c) l_cp=0 ;;
+			d) l_mtu=${g_desktop_mtu} ;;
+			n) l_name=$OPTARG ;;
+			*) exit 1 ;;
+		esac
+	done
+
+	if [[ -z ${l_name} ]]; then
+		echo "Error: Option -n is required, exit"
+		exit 1
+	fi
+
+	if grep -qi "^#Name *= *${l_name}$" "${g_server_config_file}"; then
+		echo "Name already exists, exit"
+		exit 1
+	fi
+
+	mkdir -p "${g_host_config_dir}"
+	local l_new_config="${g_host_config_dir}/${l_name}V${g_days}.conf"
+	if [ -e "${l_new_config}" ]; then
+		echo "Name already exists, exit"
+		exit 1
+	fi
+
+	local l_host_ip
+	if ! l_host_ip=$(add__host_ip); then
+		echo "New ip address could not be added to the vpn network, exit"
+		exit 1
+	fi
+
+	local l_private_key="$(awg genkey)"
+	local l_public_key="$(printf '%s' "${l_private_key}" | awg pubkey)"
+
+	cp "${g_project_dir}/client_conf.tmpl" "${l_new_config}"
+	local -A substitute_params=(
+		[--CLIENT_PRIVATE_KEY--]="${l_private_key}"
+		[--CLIENT_IP--]="${l_host_ip}"
+		[--MTU--]="${l_mtu}"
+	)
+	substitute_in_template_file "${l_new_config}" substitute_params
+	printf 'AllowedIPs = %s, ' "${g_network}" >> "${l_new_config}"
+	cat "${g_project_dir}/AllowedIPs" >> "${l_new_config}"
+
+	printf "\n#Name = %s\n[Peer]\nPublicKey = %s\nAllowedIPs = %s/32\n" \
+		"${l_name}" "${l_public_key}" "${l_host_ip%/*}" \
+		>> "${g_server_config_file}"
+
+	if [ ${l_cp} -eq 0 ] ; then
+		cp "${l_new_config}" .
+	fi
+
+	awg syncconf ${g_vpn_iface_name} "${g_server_config_file}"
+}
+
+del() {
+	local l_name=
+	while getopts "n:" opt; do
+		case $opt in
+			n) l_name+=$OPTARG ;;
+			*) exit 1 ;;
+		esac
+	done
+	local l_client_conf=$(compgen -G "${g_host_config_dir}/${l_name}V*.conf")
+
+	if [ -z "${l_client_conf}" ]; then
+		echo "Client config does not exist, exit"
+		exit 1
+	fi
+
+	local l_host_ip=$(grep '^Address' "${l_client_conf}" | sed 's/Address *= *//')
+	local l_host_number=$(host_number_from_ip "${l_host_ip}")
+
+	local l_serv_conf_tmp="${g_server_config_file}.tmp"
+	if [ -f "${l_serv_conf_tmp}" ]; then
+		rm "${l_serv_conf_tmp}"
+	fi
+	local l_mute=1
+	while IFS= read -r line; do
+		if [[ "${line}" =~ ^#Name\ *= ]]; then
+			if [[ "${line}" =~ ^#Name\ *=\ *${l_name}$ ]]; then
+				l_mute=0
+			else
+				l_mute=1
+			fi
+		fi
+		if [[ "$l_mute" -ne 0 ]]; then
+			echo "${line}" >> "${l_serv_conf_tmp}"
+		fi
+	done < "${g_server_config_file}"
+	rm "${g_server_config_file}"
+	mv "${l_serv_conf_tmp}" "${g_server_config_file}"
+
+	rm "${l_client_conf}"
+	sed -i "/^ *${l_host_number} */d" "${g_host_ips_file}"
+
+	awg syncconf ${g_vpn_iface_name} "${g_server_config_file}"
+}
+
+show() {
+	declare -A l_peer_name
+	declare -a l_lines
+	while IFS= read -r line; do
+		l_lines[2]="${l_lines[1]}"
+		l_lines[1]="${l_lines[0]}"
+		l_lines[0]="${line}"
+		if [[ "${l_lines[1]}" =~ ^\[Peer\] ]]; then
+			local l_peer="$(printf '%s' "${l_lines[0]}" | sed 's/^[^=]*= *//')"
+			local l_name="$(printf '%s' "${l_lines[2]}" | sed 's/^[^=]*= *//')"
+			l_peer_name["${l_peer}"]="${l_name}"
+		fi
+	done < "${g_server_config_file}"
+
+	while IFS= read -r line; do
+		if [[ "${line}" =~ ^peer:.* ]]; then
+			local l_key=$(printf '%s' "${line}" | sed "s/^peer: *//")
+			printf 'name: %s\n%s\n' "${l_peer_name[${l_key}]}" "${line}"
+		else
+			echo "${line}"
+		fi
+	done < <(awg show "${g_vpn_iface_name}" | awk '/^peer:.*/,0')
+}
+
+
+command=$1
+shift
+
+case $command in
+	-h) echo "Usage: awgctl {COMMAND} [ARGS]
+COMMANDS:
+- show
+      Lists all VPN hosts
+- add
+    Description:
+      Adds the host to the VPN network. Adjusts the server config, calls
+      'awg syncconf', create the client configuration in ${g_host_config_dir}
+    ARGS:
+      * -n {NAME}
+      * -c copy the new client config to the current directory
+      * -d generate the config suitable for the desktop (effects the MTU parameter)
+- del
+    Description:
+      Deletes the host from the VPN network. Adjusts the server config, calls
+      'awg syncconf', delete the client configuration from ${g_host_config_dir}
+    ARGS:
+      * -n {NAME}
+PROGECT DIRECTORY:
+    ${g_project_dir}"
+		exit 0 ;;
+	show) show $@ ;;
+	add) add $@ ;;
+	del) del $@ ;;
+	*) echo "Uknown command, pass -h for help, exit" exit 1 ;;
+esac

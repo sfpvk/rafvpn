@@ -1,0 +1,8 @@
+#!/bin/bash
+
+#awk -F '|' '$2=="RU" && $3=="ipv4" && $7=="allocated" { print $4 "/" 32-int(log($5)/log(2)+0.5) }' "$1" > ipv4_list
+#awk -F '|' '$2=="RU" && $3=="ipv6" && $7=="allocated" { print $4 "/" $5 }' "$1" > ipv6_list
+
+
+awk -F '|' '$2=="RU" && $3=="ipv4" { print $4 "/" 32-int(log($5)/log(2)+0.5) }' "$1" > ipv4_list
+awk -F '|' '$2=="RU" && $3=="ipv6" { print $4 "/" $5 }' "$1" > ipv6_list

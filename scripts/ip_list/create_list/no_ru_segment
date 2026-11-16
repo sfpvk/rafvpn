@@ -1,0 +1,23 @@
+#!penv/bin/python
+
+from netaddr import IPSet
+
+
+def read_ip_list(filename):
+    with open(filename) as f:
+        for line in f:
+            line = line.strip()
+            if line:
+                yield line
+
+blocked4_list = IPSet(read_ip_list("../blocked_ip4_list.txt"))
+no_ru4_list = IPSet(['0.0.0.0/0']) - IPSet(read_ip_list("../extract_ru/ipv4_list"))
+
+result4 = IPSet()
+
+for cidr in no_ru4_list.iter_cidrs():
+    if IPSet([cidr]) & blocked4_list:
+        result4.add(cidr)
+
+for cidr in result4.iter_cidrs():
+    print(cidr)

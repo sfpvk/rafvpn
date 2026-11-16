@@ -1,0 +1,15 @@
+no-resolv
+
+interface=--VPN_IFACE_NAME--
+
+#address=/rafvpn_test.com/104.21.4.210
+server=1.1.1.1
+server=1.0.0.1
+server=8.8.8.8
+server=8.8.4.4
+
+filter-AAAA
+cache-size=1000
+
+#log-queries
+#log-facility=/var/log/dnsmasq.log

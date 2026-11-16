@@ -1,0 +1,8 @@
+# Install this file in ~/.ssh. Use with '$ ssh rafvpn_reserve_ssh'
+Host rafvpn_reserve_ssh
+    HostName 127.0.0.1
+    User root
+    Port 22
+    ProxyCommand --WSTUNNEL_PATH-- client --log-lvl=off -L stdio://%h:%p --http-upgrade-path-prefix --RESERVE_SSH_SECRET_PATH-- wss://--SERVER_IP--:--RESERVE_SSH_PORT--
+    ServerAliveInterval 30
+    ServerAliveCountMax 3

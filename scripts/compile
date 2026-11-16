@@ -1,0 +1,128 @@
+#!/bin/bash
+
+set -eo pipefail
+g_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
+
+g_physical_iface_name="${1}"
+g_server_port="${2}"
+g_vpn_iface_name="${3}"
+g_network="${4}"
+g_unconditional_forward_prefix="${5}"
+g_bandwidth="${6}"
+g_desktop_mtu="${7}"
+g_phone_mtu="${8}"
+g_project_name="${9}"
+g_localstatedir="${10}"
+
+g_wstunnel_path="${11}"
+g_reserve_ssh_secret_path="${12}"
+g_reserve_ssh_port="${13}"
+
+
+g_physical_ipv4=$(ip -4 -o addr show dev "${g_physical_iface_name}" | awk '{split($4,a,"/"); print a[1]}')
+g_server_public_key=
+
+source "${g_root}/function_library"
+
+
+mkdir -p "${g_root}/../build"
+cp -r "${g_root}/../templates/"* "${g_root}/../build"
+
+prepare_iface_config() {
+	local private_key="$(awg genkey)"
+	g_server_public_key="$(printf '%s' "${private_key}" | awg pubkey)"
+	local -A substitute_params=(
+		[--SERVER_PRIVATE_KEY--]="${private_key}"
+		[--SERVER_PORT--]="${g_server_port}"
+		[--HEADER_PROTECTION_KEY--]="$(awg genkey)"
+	)
+	substitute_in_template_file "${g_root}/../build/iface.conf" substitute_params
+}
+prepare_iface_config
+
+prepare_client_config_template() {
+	local obfuscation_params=$(sed -n '/#Obfuscation_params_start/,/#Obfuscation_params_end/{
+			/#Obfuscation_params_start/d
+			/#Obfuscation_params_end/d; p}' "${g_root}/../build/iface.conf")
+	local host_ip=
+	if ! host_ip=$(compose_host_ip_address "${g_network}" 1); then
+		echo 'The server address could not be generated, exit'
+		return 1
+	fi
+	local -A substitute_params=(
+		[--VPN_SERVER_IP--]="${host_ip%/*}"
+		[--SERVER_IP--]="${g_physical_ipv4}"
+		[--OBFUSCATION_PARAMS--]="${obfuscation_params}"
+		[--SERVER_PUBLIC_KEY--]="${g_server_public_key}"
+		[--SERVER_PORT--]="${g_server_port}"
+	)
+	substitute_in_template_file "${g_root}/../build/client_conf.tmpl" substitute_params
+}
+prepare_client_config_template
+
+prepare_awgctl() {
+	if (( g_unconditional_forward_prefix >= 32 )); then
+		echo "Unconditional forward subnet prefix must be less than 32, exit"
+		exit 1
+	fi
+	local awgctl_name="${g_root}/../build/awgctl_${g_vpn_iface_name}"
+	mv "${g_root}/../build/awgctl" "${awgctl_name}"
+	local -A substitute_params=(
+		[--PROJECT_NAME--]="${g_project_name}"
+		[--LOCAL_STATE_DIR--]="${g_localstatedir}"
+		[--VPN_IFACE_NAME--]="${g_vpn_iface_name}"
+		[--NETWORK--]="${g_network}"
+		[--UNCONDITIONAL_FORWARD_PREFIX--]="${g_unconditional_forward_prefix}"
+		[--DESKTOP_MTU--]="${g_desktop_mtu}"
+		[--PHONE_MTU--]="${g_phone_mtu}"
+	)
+	substitute_in_template_file "${awgctl_name}" substitute_params
+}
+prepare_awgctl
+
+prepare_iface_startup_file() {
+	local -A substitute_params=(
+		[--PROJECT_NAME--]="${g_project_name}"
+		[--LOCAL_STATE_DIR--]="${g_localstatedir}"
+		[--VPN_IFACE_NAME--]="${g_vpn_iface_name}"
+		[--PHYSICAL_IFACE_NAME--]="${g_physical_iface_name}"
+		[--NETWORK--]="${g_network}"
+		[--UNCONDITIONAL_FORWARD_PREFIX--]="${g_unconditional_forward_prefix}"
+		[--MTU--]="${g_desktop_mtu}"
+	)
+	substitute_in_template_file "${g_root}/../build/start_iface" substitute_params
+}
+prepare_iface_startup_file
+
+prepare_rafvpn_service_file() {
+	local service_name="${g_root}/../build/${g_project_name}_${g_vpn_iface_name}.service"
+	mv "${g_root}/../build/systemd.service" "${service_name}"
+	local g_project_dir="${g_localstatedir}/${g_project_name}/${g_vpn_iface_name}"
+	local -A substitute_params=(
+		[--PROJECT_DIR--]="${g_project_dir}"
+	)
+	substitute_in_template_file "${service_name}" substitute_params
+}
+prepare_rafvpn_service_file
+
+prepare_reserve_ssh() {
+	local -A substitute_params=(
+		[--WSTUNNEL_PATH--]="${g_wstunnel_path}"
+		[--RESERVE_SSH_SECRET_PATH--]="${g_reserve_ssh_secret_path}"
+		[--SERVER_IP--]="${g_physical_ipv4}"
+		[--RESERVE_SSH_PORT--]="${g_reserve_ssh_port}"
+	)
+	substitute_in_template_file "${g_root}/../build/reserve_ssh/config" substitute_params
+	substitute_in_template_file "${g_root}/../build/reserve_ssh/rafvpn_reserve_ssh.service" substitute_params
+}
+prepare_reserve_ssh
+
+prepare_dnsmasq_conf() {
+	local dnsmasq_conf_name="${g_root}/../build/${g_project_name}_${g_vpn_iface_name}.dnsmasq"
+	mv "${g_root}/../build/dnsmasq" "${dnsmasq_conf_name}"
+	local -A substitute_params=(
+		[--VPN_IFACE_NAME--]="${g_vpn_iface_name}"
+	)
+	substitute_in_template_file "${dnsmasq_conf_name}" substitute_params
+}
+prepare_dnsmasq_conf

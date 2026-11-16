@@ -1,0 +1,13 @@
+[Unit]
+Description=rafvpn SSH reserve access
+After=multi-user.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=--WSTUNNEL_PATH-- server wss://--SERVER_IP--:--RESERVE_SSH_PORT-- --restrict-to 127.0.0.1:22 --restrict-http-upgrade-path-prefix --RESERVE_SSH_SECRET_PATH--
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
