@@ -139,7 +139,7 @@ del() {
 	mv "${l_serv_conf_tmp}" "${g_server_config_file}"
 
 	rm "${l_client_conf}"
-	sed -i "/^ *${l_host_number} */d" "${g_host_ips_file}"
+	sed -i "/^ *${l_host_number} *$/d" "${g_host_ips_file}"
 
 	awg syncconf ${g_vpn_iface_name} "${g_server_config_file}"
 }
