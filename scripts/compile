@@ -27,6 +27,9 @@ source "${g_root}/function_library"
 
 mkdir -p "${g_root}/../build"
 cp -r "${g_root}/../templates/"* "${g_root}/../build"
+if [[ -f "${g_root}/../build/iface.conf.secret" ]]; then
+    mv -f "${g_root}/../build/iface.conf.secret" "${g_root}/../build/iface.conf"
+fi
 
 prepare_iface_config() {
 	local private_key="$(awg genkey)"
