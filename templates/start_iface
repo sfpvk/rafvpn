@@ -4,11 +4,13 @@ g_project_name="--PROJECT_NAME--"
 g_localstatedir="--LOCAL_STATE_DIR--"
 g_vpn_iface_name="--VPN_IFACE_NAME--"
 g_physical_iface_name="--PHYSICAL_IFACE_NAME--"
+g_physical_ipv4="--SERVER_IP--"
 g_project_dir="${g_localstatedir}/${g_project_name}/${g_vpn_iface_name}"
 g_network="--NETWORK--"
 g_unconditional_forward_prefix="--UNCONDITIONAL_FORWARD_PREFIX--"
 g_server_config_file="${g_project_dir}/iface.conf"
-g_mtu="--MTU--"
+g_desktop_mtu="--DESKTOP_MTU--"
+g_phone_mtu="--PHONE_MTU--"
 
 source "${g_project_dir}/function_library"
 
@@ -28,17 +30,23 @@ done < <(cat "${g_project_dir}/AllowedIPs" | sed 's/, /\n/g')
 
 echo '1' > /proc/sys/net/ipv4/ip_forward
 
-iptables -t nat -A POSTROUTING -s ${g_network} -o ${g_physical_iface_name} -j MASQUERADE
-iptables -t filter -A FORWARD -s "${g_network%/*}/${g_unconditional_forward_prefix}" \
-	-j ACCEPT
-iptables -t filter -A FORWARD -s ${g_network} -m set ! --match-set "allowed_${g_vpn_iface_name}" dst -j DROP
-#iptables -t filter -C FORWARD -j ACCEPT  ||
-#	iptables -t filter -A FORWARD -j ACCEPT
-ip6tables -t filter -C FORWARD -j DROP  ||
-	ip6tables -t filter -A FORWARD -j DROP
-
 ip link add dev ${g_vpn_iface_name} type amneziawg
-ip link set mtu ${g_mtu} dev ${g_vpn_iface_name}
+ip link set mtu ${g_desktop_mtu} dev ${g_vpn_iface_name}
 ip address add dev ${g_vpn_iface_name} ${host_ip}
 awg setconf ${g_vpn_iface_name} ${g_server_config_file}
 ip link set up dev ${g_vpn_iface_name}
+
+# MSS Clamping
+g_mss="MSS_CLAMP_${g_vpn_iface_name}"
+iptables -t mangle -N "${g_mss}"
+iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j "${g_mss}"
+iptables -t mangle -A "${g_mss}" -s "${g_network%/*}/${g_unconditional_forward_prefix}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $((g_desktop_mtu - 40))
+iptables -t mangle -A "${g_mss}" -s "${g_network%/*}/${g_unconditional_forward_prefix}" -j RETURN
+iptables -t mangle -A "${g_mss}" -d "${g_network%/*}/${g_unconditional_forward_prefix}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $((g_desktop_mtu - 40))
+iptables -t mangle -A "${g_mss}" -d "${g_network%/*}/${g_unconditional_forward_prefix}" -j RETURN
+iptables -t mangle -A "${g_mss}" -s "${g_network%}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $((g_phone_mtu - 40))
+iptables -t mangle -A "${g_mss}" -d "${g_network%}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $((g_phone_mtu - 40))
+
+iptables -t nat -A POSTROUTING -s ${g_network} -o ${g_physical_iface_name} -j SNAT --to-source "${g_physical_ipv4}"
+iptables -t filter -A FORWARD -s "${g_network%/*}/${g_unconditional_forward_prefix}" -j ACCEPT
+iptables -t filter -A FORWARD -s ${g_network} -m set ! --match-set "allowed_${g_vpn_iface_name}" dst -j DROP

@@ -86,9 +86,11 @@ prepare_iface_startup_file() {
 		[--LOCAL_STATE_DIR--]="${g_localstatedir}"
 		[--VPN_IFACE_NAME--]="${g_vpn_iface_name}"
 		[--PHYSICAL_IFACE_NAME--]="${g_physical_iface_name}"
+		[--SERVER_IP--]="${g_physical_ipv4}"
 		[--NETWORK--]="${g_network}"
 		[--UNCONDITIONAL_FORWARD_PREFIX--]="${g_unconditional_forward_prefix}"
-		[--MTU--]="${g_desktop_mtu}"
+		[--DESKTOP_MTU--]="${g_desktop_mtu}"
+		[--PHONE_MTU--]="${g_phone_mtu}"
 	)
 	substitute_in_template_file "${g_root}/../build/start_iface" substitute_params
 }
