@@ -46,8 +46,8 @@ install: all
 	install -m 600 build/$(PROJECT_NAME)_$(VPN_IFACE_NAME).service $(DESTDIR)$(LIBDIR)/systemd/system
 	systemctl daemon-reload
 	systemctl enable $(PROJECT_NAME)_$(VPN_IFACE_NAME).service
-	echo "Files from build/reserve_ssh must be installed manually"
-	echo "Reboot the system"
+	@echo "Files from build/reserve_ssh must be installed manually"
+	@echo "Reboot the system"
 
 uninstall:
 	-systemctl is-enabled $(PROJECT_NAME)_$(VPN_IFACE_NAME).service \
@@ -56,8 +56,8 @@ uninstall:
 	rm -f $(DESTDIR)$(SYSCONFDIR)/dnsmasq.d/$(PROJECT_NAME)_$(VPN_IFACE_NAME).dnsmasq
 	rm -rf $(DESTDIR)$(PROJECT_DIR)
 	rm -f $(DESTDIR)$(LIBDIR)/systemd/system/$(PROJECT_NAME)_$(VPN_IFACE_NAME).service
-	echo "Reserve ssh must be uninstalled manually"
-	echo "Reboot the system"
+	@echo "Reserve ssh must be uninstalled manually"
+	@echo "Reboot the system"
 
 clean:
 	rm -rf build

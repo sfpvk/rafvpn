@@ -11,7 +11,6 @@ g_host_config_dir="${g_project_dir}/host_configs"
 g_host_ips_file="${g_project_dir}/host_ips"
 g_network="--NETWORK--"
 g_unconditional_forward_prefix="--UNCONDITIONAL_FORWARD_PREFIX--"
-g_client_range_begin=$(echo "2^(32-${g_unconditional_forward_prefix})" | bc)
 g_server_config_file="${g_project_dir}/iface.conf"
 g_desktop_mtu="--DESKTOP_MTU--"
 g_phone_mtu="--PHONE_MTU--"
@@ -20,14 +19,25 @@ source "${g_project_dir}/function_library"
 
 
 add__host_ip() {
+	local is_router="${1}"
+	local phone_range_begin=$((2 ** (32 - g_unconditional_forward_prefix)))
+	local host_number=${phone_range_begin}
+	if [[ ${is_router} == "1" ]]; then
+		host_number=2
+	fi
 	touch "${g_host_ips_file}"
-	local host_number=${g_client_range_begin}
 	while IFS= read -r line; do
-		if (( line != host_number )); then
+		if (( line > host_number )); then
 			break
+		elif (( line == host_number )); then
+			(( ++host_number ))
 		fi
-		(( ++host_number ))
 	done < "${g_host_ips_file}"
+
+	if [[ ${is_router} == "1" ]] \
+		&&  (( host_number >= phone_range_begin)); then
+		return 1
+	fi
 
 	local host_ip
 	if ! host_ip=$(compose_host_ip_address "${g_network}" ${host_number}); then
@@ -40,38 +50,39 @@ add__host_ip() {
 }
 
 add() {
-	local l_name=
-	local l_cp=1
-	local l_desktop_config=1
-	local l_mtu="${g_phone_mtu}"
-	while getopts "cdn:" opt; do
+	local name=
+	local cp=0
+	local mtu="${g_phone_mtu}"
+	local is_router_config=0
+	while getopts "crn:" opt; do
 		case $opt in
-			c) l_cp=0 ;;
-			d) l_mtu=${g_desktop_mtu} ;;
-			n) l_name=$OPTARG ;;
+			c) cp=1 ;;
+			r) mtu=${g_desktop_mtu}
+				is_router_config=1 ;;
+			n) name=$OPTARG ;;
 			*) exit 1 ;;
 		esac
 	done
 
-	if [[ -z ${l_name} ]]; then
+	if [[ -z ${name} ]]; then
 		echo "Error: Option -n is required, exit"
 		exit 1
 	fi
 
-	if grep -qi "^#Name *= *${l_name}$" "${g_server_config_file}"; then
+	if grep -qi "^#Name *= *${name}$" "${g_server_config_file}"; then
 		echo "Name already exists, exit"
 		exit 1
 	fi
 
 	mkdir -p "${g_host_config_dir}"
-	local l_new_config="${g_host_config_dir}/${l_name}V${g_days}.conf"
+	local l_new_config="${g_host_config_dir}/${name}V${g_days}.conf"
 	if [ -e "${l_new_config}" ]; then
-		echo "Name already exists, exit"
+		echo "Config file already exists, exit"
 		exit 1
 	fi
 
 	local l_host_ip
-	if ! l_host_ip=$(add__host_ip); then
+	if ! l_host_ip=$(add__host_ip ${is_router_config}); then
 		echo "New ip address could not be added to the vpn network, exit"
 		exit 1
 	fi
@@ -83,17 +94,21 @@ add() {
 	local -A substitute_params=(
 		[--CLIENT_PRIVATE_KEY--]="${l_private_key}"
 		[--CLIENT_IP--]="${l_host_ip}"
-		[--MTU--]="${l_mtu}"
+		[--MTU--]="${mtu}"
 	)
 	substitute_in_template_file "${l_new_config}" substitute_params
-	printf 'AllowedIPs = %s, ' "${g_network}" >> "${l_new_config}"
-	cat "${g_project_dir}/AllowedIPs" >> "${l_new_config}"
+	if [[ ${is_router_config} == "1" ]]; then
+		printf 'AllowedIPs = %s\n' '0.0.0.0/0' >> "${l_new_config}"
+	else
+		printf 'AllowedIPs = %s, ' "${g_network}" >> "${l_new_config}"
+		cat "${g_project_dir}/AllowedIPs" >> "${l_new_config}"
+	fi
 
 	printf "\n#Name = %s\n[Peer]\nPublicKey = %s\nAllowedIPs = %s/32\n" \
-		"${l_name}" "${l_public_key}" "${l_host_ip%/*}" \
+		"${name}" "${l_public_key}" "${l_host_ip%/*}" \
 		>> "${g_server_config_file}"
 
-	if [ ${l_cp} -eq 0 ] ; then
+	if [[ ${cp} == "1" ]]; then
 		cp "${l_new_config}" .
 	fi
 
@@ -184,7 +199,7 @@ COMMANDS:
     ARGS:
       * -n {NAME}
       * -c copy the new client config to the current directory
-      * -d generate the config suitable for the desktop (effects the MTU parameter)
+      * -r generate router config
 - del
     Description:
       Deletes the host from the VPN network. Adjusts the server config, calls

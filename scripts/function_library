@@ -21,7 +21,7 @@ compose_host_ip_address() {
 	IFS='.' read -r a b c d prefix <<< "${network//\//.}"
 
 	if (( prefix < 1  ||  prefix > 31
-		||  host_number < 0 ||  host_number >= 2**(32 - prefix) )); then
+		||  host_number < 0  ||  host_number >= 2**(32 - prefix) )); then
 		return 1
 	fi
 
