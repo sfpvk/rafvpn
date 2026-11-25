@@ -44,8 +44,8 @@ iptables -t mangle -A "${g_mss}" -s "${g_network%/*}/${g_unconditional_forward_p
 iptables -t mangle -A "${g_mss}" -s "${g_network%/*}/${g_unconditional_forward_prefix}" -j RETURN
 iptables -t mangle -A "${g_mss}" -d "${g_network%/*}/${g_unconditional_forward_prefix}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $((g_desktop_mtu - 40))
 iptables -t mangle -A "${g_mss}" -d "${g_network%/*}/${g_unconditional_forward_prefix}" -j RETURN
-iptables -t mangle -A "${g_mss}" -s "${g_network%}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $((g_phone_mtu - 40))
-iptables -t mangle -A "${g_mss}" -d "${g_network%}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $((g_phone_mtu - 40))
+iptables -t mangle -A "${g_mss}" -s "${g_network}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $((g_phone_mtu - 40))
+iptables -t mangle -A "${g_mss}" -d "${g_network}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $((g_phone_mtu - 40))
 
 iptables -t nat -A POSTROUTING -s ${g_network} -o ${g_physical_iface_name} -j SNAT --to-source "${g_physical_ipv4}"
 iptables -t filter -A FORWARD -s "${g_network%/*}/${g_unconditional_forward_prefix}" -j ACCEPT
