@@ -98,6 +98,7 @@ add() {
 	)
 	substitute_in_template_file "${l_new_config}" substitute_params
 	if [[ ${is_router_config} == "1" ]]; then
+		sed -i '/^DNS *=.*$/d' "${l_new_config}"
 		printf 'AllowedIPs = %s\n' '0.0.0.0/0' >> "${l_new_config}"
 	else
 		printf 'AllowedIPs = %s, ' "${g_network}" >> "${l_new_config}"
