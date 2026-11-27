@@ -131,3 +131,19 @@ prepare_dnsmasq_conf() {
 	substitute_in_template_file "${dnsmasq_conf_name}" substitute_params
 }
 prepare_dnsmasq_conf
+
+prepare_router_script() {
+	local host_ip=
+	if ! host_ip=$(compose_host_ip_address "${g_network}" 1); then
+		echo 'The server address could not be generated, exit'
+		return 1
+	fi
+	local -A substitute_params=(
+		[--SERVER_VPN_IP--]="${host_ip}"
+		[--PHYSICAL_IPV4--]="${g_physical_ipv4}"
+		[--DESKTOP_MTU--]="${g_desktop_mtu}"
+	)
+	substitute_in_template_file "${g_root}/../build/router_script/install.sh" substitute_params
+	substitute_in_template_file "${g_root}/../build/router_script/raf_routing_mode" substitute_params
+}
+prepare_router_script
