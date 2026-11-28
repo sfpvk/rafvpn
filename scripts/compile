@@ -29,6 +29,9 @@ mkdir -p "${g_root}/../build"
 cp -r "${g_root}/../templates/"* "${g_root}/../build"
 if [[ -f "${g_root}/../build/iface.conf.secret" ]]; then
     mv -f "${g_root}/../build/iface.conf.secret" "${g_root}/../build/iface.conf"
+else
+	echo "iface.conf.secret is missing, exit"
+	exit 1
 fi
 
 prepare_iface_config() {
