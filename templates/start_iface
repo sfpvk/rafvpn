@@ -7,10 +7,9 @@ g_physical_iface_name="--PHYSICAL_IFACE_NAME--"
 g_physical_ipv4="--SERVER_IP--"
 g_project_dir="${g_localstatedir}/${g_project_name}/${g_vpn_iface_name}"
 g_network="--NETWORK--"
-g_unconditional_forward_prefix="--UNCONDITIONAL_FORWARD_PREFIX--"
 g_server_config_file="${g_project_dir}/iface.conf"
-g_desktop_mtu="--DESKTOP_MTU--"
-g_phone_mtu="--PHONE_MTU--"
+g_is_router_net="--IS_ROUTER_NET--"
+g_mtu="--MTU--"
 
 source "${g_project_dir}/function_library"
 
@@ -21,32 +20,28 @@ if ! host_ip=$(compose_host_ip_address "${g_network}" 1); then
 	return 1
 fi
 
-#ipset create "allowed_${g_vpn_iface_name}" hash:net family inet hashsize 1048576 bucketsize 2
-ipset create "allowed_${g_vpn_iface_name}" hash:net family inet
-ipset add "allowed_${g_vpn_iface_name}" ${g_network}
-while read -r line; do
-        ipset add "allowed_${g_vpn_iface_name}" ${line}
-done < <(cat "${g_project_dir}/AllowedIPs" | sed 's/, /\n/g')
+if [[ ${g_is_router_net} != "1" ]]; then
+	#ipset create "allowed_${g_vpn_iface_name}" hash:net family inet hashsize 1048576 bucketsize 2
+	ipset create "allowed_${g_vpn_iface_name}" hash:net family inet
+	ipset add "allowed_${g_vpn_iface_name}" ${g_network}
+	while read -r line; do
+		ipset add "allowed_${g_vpn_iface_name}" ${line}
+	done < <(cat "${g_project_dir}/AllowedIPs" | sed 's/, /\n/g')
+fi
 
 echo '1' > /proc/sys/net/ipv4/ip_forward
 
 ip link add dev ${g_vpn_iface_name} type amneziawg
-ip link set mtu ${g_desktop_mtu} dev ${g_vpn_iface_name}
+ip link set mtu ${g_mtu} dev ${g_vpn_iface_name}
 ip address add dev ${g_vpn_iface_name} ${host_ip}
 awg setconf ${g_vpn_iface_name} ${g_server_config_file}
 ip link set up dev ${g_vpn_iface_name}
 
 # MSS Clamping
-g_mss="MSS_CLAMP_${g_vpn_iface_name}"
-iptables -t mangle -N "${g_mss}"
-iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN -j "${g_mss}"
-iptables -t mangle -A "${g_mss}" -s "${g_network%/*}/${g_unconditional_forward_prefix}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $((g_desktop_mtu - 40))
-iptables -t mangle -A "${g_mss}" -s "${g_network%/*}/${g_unconditional_forward_prefix}" -j RETURN
-iptables -t mangle -A "${g_mss}" -d "${g_network%/*}/${g_unconditional_forward_prefix}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $((g_desktop_mtu - 40))
-iptables -t mangle -A "${g_mss}" -d "${g_network%/*}/${g_unconditional_forward_prefix}" -j RETURN
-iptables -t mangle -A "${g_mss}" -s "${g_network}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $((g_phone_mtu - 40))
-iptables -t mangle -A "${g_mss}" -d "${g_network}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $((g_phone_mtu - 40))
+iptables -t mangle -A FORWARD -s "${g_network}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $((g_mtu - 40))
+iptables -t mangle -A FORWARD -d "${g_network}" -p tcp --tcp-flags SYN,RST SYN -j TCPMSS --set-mss $((g_mtu - 40))
 
 iptables -t nat -A POSTROUTING -s ${g_network} -o ${g_physical_iface_name} -j SNAT --to-source "${g_physical_ipv4}"
-iptables -t filter -A FORWARD -s "${g_network%/*}/${g_unconditional_forward_prefix}" -j ACCEPT
-iptables -t filter -A FORWARD -s ${g_network} -m set ! --match-set "allowed_${g_vpn_iface_name}" dst -j DROP
+if [[ ${g_is_router_net} != "1" ]]; then
+	iptables -t filter -A FORWARD -s ${g_network} -m set ! --match-set "allowed_${g_vpn_iface_name}" dst -j DROP
+fi

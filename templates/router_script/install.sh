@@ -5,7 +5,7 @@
 
 g_vpn_server_ip='--SERVER_VPN_IP--'
 g_server_physical_ipv4='--PHYSICAL_IPV4--'
-g_mtu=--DESKTOP_MTU--
+g_mtu=--MTU--
 g_local_network='192.168.1.0/24'
 
 g_root="$(cd "$(dirname "$0")" && pwd)"

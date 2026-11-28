@@ -7,7 +7,7 @@ g_physical_iface_name="${1}"
 g_server_port="${2}"
 g_vpn_iface_name="${3}"
 g_network="${4}"
-g_unconditional_forward_prefix="${5}"
+g_is_router_net="${5}"
 g_bandwidth="${6}"
 g_desktop_mtu="${7}"
 g_phone_mtu="${8}"
@@ -19,6 +19,10 @@ g_reserve_ssh_secret_path="${12}"
 g_reserve_ssh_port="${13}"
 
 
+g_mtu=${g_phone_mtu}
+if [[ ${g_is_router_net} == "1" ]]; then
+	g_mtu=${g_desktop_mtu}
+fi
 g_physical_ipv4=$(ip -4 -o addr show dev "${g_physical_iface_name}" | awk '{split($4,a,"/"); print a[1]}')
 g_server_public_key=
 
@@ -78,9 +82,8 @@ prepare_awgctl() {
 		[--LOCAL_STATE_DIR--]="${g_localstatedir}"
 		[--VPN_IFACE_NAME--]="${g_vpn_iface_name}"
 		[--NETWORK--]="${g_network}"
-		[--UNCONDITIONAL_FORWARD_PREFIX--]="${g_unconditional_forward_prefix}"
-		[--DESKTOP_MTU--]="${g_desktop_mtu}"
-		[--PHONE_MTU--]="${g_phone_mtu}"
+		[--IS_ROUTER_NET--]="${g_is_router_net}"
+		[--MTU--]="${g_mtu}"
 	)
 	substitute_in_template_file "${awgctl_name}" substitute_params
 }
@@ -94,9 +97,8 @@ prepare_iface_startup_file() {
 		[--PHYSICAL_IFACE_NAME--]="${g_physical_iface_name}"
 		[--SERVER_IP--]="${g_physical_ipv4}"
 		[--NETWORK--]="${g_network}"
-		[--UNCONDITIONAL_FORWARD_PREFIX--]="${g_unconditional_forward_prefix}"
-		[--DESKTOP_MTU--]="${g_desktop_mtu}"
-		[--PHONE_MTU--]="${g_phone_mtu}"
+		[--IS_ROUTER_NET--]="${g_is_router_net}"
+		[--MTU--]="${g_mtu}"
 	)
 	substitute_in_template_file "${g_root}/../build/start_iface" substitute_params
 }
@@ -144,7 +146,7 @@ prepare_router_script() {
 	local -A substitute_params=(
 		[--SERVER_VPN_IP--]="${host_ip}"
 		[--PHYSICAL_IPV4--]="${g_physical_ipv4}"
-		[--DESKTOP_MTU--]="${g_desktop_mtu}"
+		[--MTU--]="${g_mtu}"
 	)
 	substitute_in_template_file "${g_root}/../build/router_script/install.sh" substitute_params
 	substitute_in_template_file "${g_root}/../build/router_script/raf_routing_mode" substitute_params

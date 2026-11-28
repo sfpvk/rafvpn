@@ -10,21 +10,15 @@ g_project_dir="${g_localstatedir}/${g_project_name}/${g_vpn_iface_name}"
 g_host_config_dir="${g_project_dir}/host_configs"
 g_host_ips_file="${g_project_dir}/host_ips"
 g_network="--NETWORK--"
-g_unconditional_forward_prefix="--UNCONDITIONAL_FORWARD_PREFIX--"
 g_server_config_file="${g_project_dir}/iface.conf"
-g_desktop_mtu="--DESKTOP_MTU--"
-g_phone_mtu="--PHONE_MTU--"
+g_is_router_net="--IS_ROUTER_NET--"
+g_mtu="--MTU--"
 
 source "${g_project_dir}/function_library"
 
 
 add__host_ip() {
-	local is_router="${1}"
-	local phone_range_begin=$((2 ** (32 - g_unconditional_forward_prefix)))
-	local host_number=${phone_range_begin}
-	if [[ ${is_router} == "1" ]]; then
-		host_number=2
-	fi
+	host_number=2
 	touch "${g_host_ips_file}"
 	while IFS= read -r line; do
 		if (( line > host_number )); then
@@ -33,11 +27,6 @@ add__host_ip() {
 			(( ++host_number ))
 		fi
 	done < "${g_host_ips_file}"
-
-	if [[ ${is_router} == "1" ]] \
-		&&  (( host_number >= phone_range_begin)); then
-		return 1
-	fi
 
 	local host_ip
 	if ! host_ip=$(compose_host_ip_address "${g_network}" ${host_number}); then
@@ -52,13 +41,9 @@ add__host_ip() {
 add() {
 	local name=
 	local cp=0
-	local mtu="${g_phone_mtu}"
-	local is_router_config=0
-	while getopts "crn:" opt; do
+	while getopts "cn:" opt; do
 		case $opt in
 			c) cp=1 ;;
-			r) mtu=${g_desktop_mtu}
-				is_router_config=1 ;;
 			n) name=$OPTARG ;;
 			*) exit 1 ;;
 		esac
@@ -82,7 +67,7 @@ add() {
 	fi
 
 	local l_host_ip
-	if ! l_host_ip=$(add__host_ip ${is_router_config}); then
+	if ! l_host_ip=$(add__host_ip); then
 		echo "New ip address could not be added to the vpn network, exit"
 		exit 1
 	fi
@@ -94,10 +79,10 @@ add() {
 	local -A substitute_params=(
 		[--CLIENT_PRIVATE_KEY--]="${l_private_key}"
 		[--CLIENT_IP--]="${l_host_ip}"
-		[--MTU--]="${mtu}"
+		[--MTU--]="${g_mtu}"
 	)
 	substitute_in_template_file "${l_new_config}" substitute_params
-	if [[ ${is_router_config} == "1" ]]; then
+	if [[ ${g_is_router_net} == "1" ]]; then
 		sed -i '/^DNS *=.*$/d' "${l_new_config}"
 		printf 'AllowedIPs = %s\n' '0.0.0.0/0' >> "${l_new_config}"
 	else
@@ -200,7 +185,6 @@ COMMANDS:
     ARGS:
       * -n {NAME}
       * -c copy the new client config to the current directory
-      * -r generate router config
 - del
     Description:
       Deletes the host from the VPN network. Adjusts the server config, calls

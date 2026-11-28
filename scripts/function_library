@@ -9,7 +9,7 @@ substitute_in_template_file() {
 		if [[ "${params[${key}]}" =~ $'\n' ]]; then
 			sed -i -e "/${key}/{r /dev/stdin" -e "d;}" <<< "${params[${key}]}" "${filename}"
 		else
-			sed -i "s/${key}/$(escape_sed_repl "${params[${key}]}")/g" "${filename}"
+			sed -i "/\[/!s/${key}/$(escape_sed_repl "${params[${key}]}")/g" "${filename}"
 		fi
     done
 }
