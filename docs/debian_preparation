@@ -1,0 +1,24 @@
+systemctl disable --now apt-daily.timer apt-daily-upgrade.timer
+
+systemctl disable --now systemd-resolved
+mkdir -p /etc/systemd/resolved.conf.d
+cat > /etc/systemd/resolved.conf.d/disable-stub.conf <<'EOF'
+[Resolve]
+DNSStubListener=no
+EOF
+rm -f /etc/resolv.conf
+echo "nameserver 1.1.1.1" > /etc/resolv.conf
+
+apt update
+apt install foot-terminfo
+apt upgrade
+apt install dnsmasq
+apt install linux-headers-amd64
+apt install linux-source
+apt install iptables
+apt install ipset
+apt install git
+git clone https://github.com/amnezia-vpn/amneziawg-linux-kernel-module.git
+git clone https://github.com/amnezia-vpn/amneziawg-tools.git
+# repo does not contain the iface.conf.secret
+git clone https://github.com/sfpvk/rafvpn.git

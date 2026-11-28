@@ -3,7 +3,7 @@ EXEC_PREFIX   ?= $(PREFIX)
 BINDIR        ?= $(EXEC_PREFIX)/bin
 LOCALSTATEDIR ?= $(PREFIX)/var
 LIBDIR        ?= $(EXEC_PREFIX)/lib
-SYSCONFDIR    ?= $(PREFIX)/etc
+SYSCONFDIR    ?= /etc
 DESTDIR       ?=
 SHELL         := /bin/bash
 
@@ -49,6 +49,7 @@ install: all
 	systemctl enable $(PROJECT_NAME)_$(VPN_IFACE_NAME).service
 	@echo "Files from build/reserve_ssh must be installed manually"
 	@echo "Router script is in build/router_sript"
+	@echo "If needed, move /usr/local/etc/dnsmasq.d/* to /etc/dnsmasq.d/*"
 	@echo "Reboot the system"
 
 uninstall:
@@ -59,6 +60,7 @@ uninstall:
 	rm -rf $(DESTDIR)$(PROJECT_DIR)
 	rm -f $(DESTDIR)$(LIBDIR)/systemd/system/$(PROJECT_NAME)_$(VPN_IFACE_NAME).service
 	@echo "Reserve ssh must be uninstalled manually"
+	@echo "If needed, remove /etc/dnsmasq.d/*.dnsmasq"
 	@echo "Reboot the system"
 
 clean:
