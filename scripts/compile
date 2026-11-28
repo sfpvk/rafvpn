@@ -126,7 +126,7 @@ prepare_reserve_ssh() {
 prepare_reserve_ssh
 
 prepare_dnsmasq_conf() {
-	local dnsmasq_conf_name="${g_root}/../build/${g_project_name}_${g_vpn_iface_name}.dnsmasq"
+	local dnsmasq_conf_name="${g_root}/../build/${g_project_name}.dnsmasq"
 	mv "${g_root}/../build/dnsmasq" "${dnsmasq_conf_name}"
 	local -A substitute_params=(
 		[--VPN_IFACE_NAME--]="${g_vpn_iface_name}"

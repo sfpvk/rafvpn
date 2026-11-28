@@ -28,39 +28,36 @@ PROJECT_DIR = $(LOCALSTATEDIR)/$(PROJECT_NAME)/$(VPN_IFACE_NAME)
 .PHONY: all install uninstall clean
 
 all:
-	@./scripts/compile '$(PHYSICAL_IFACE_NAME)' '$(SERVER_PORT)' '$(VPN_IFACE_NAME)' \
+	./scripts/compile '$(PHYSICAL_IFACE_NAME)' '$(SERVER_PORT)' '$(VPN_IFACE_NAME)' \
 		'$(NETWORK)' '$(UNCONDITIONAL_FORWARD_PREFIX)' '$(BANDWIDTH)' '$(MTU)' \
 		'$(PHONE_MTU)' '$(PROJECT_NAME)' '$(LOCALSTATEDIR)' '$(WSTUNNEL_PATH)' \
 		'$(RESERVE_SSH_SECRET_PATH)' '$(RESERVE_SSH_PORT)'
 
 install: all
 	install -d $(DESTDIR)$(BINDIR)
-	install -d $(DESTDIR)$(SYSCONFDIR)/dnsmasq.d
 	install -d $(DESTDIR)$(LIBDIR)/systemd/system
 	install -d $(DESTDIR)$(PROJECT_DIR)
 	install -m 700 build/awgctl_$(VPN_IFACE_NAME) $(DESTDIR)$(BINDIR)
-	install -m 744 build/$(PROJECT_NAME)_$(VPN_IFACE_NAME).dnsmasq $(DESTDIR)$(SYSCONFDIR)/dnsmasq.d
 	install -m 600 build/{client_conf.tmpl,iface.conf} $(DESTDIR)$(PROJECT_DIR)
 	install -m 700 build/start_iface $(DESTDIR)$(PROJECT_DIR)
 	install -m 600 src/AllowedIPs $(DESTDIR)$(PROJECT_DIR)
 	install -m 600 scripts/function_library $(DESTDIR)$(PROJECT_DIR)
 	install -m 600 build/$(PROJECT_NAME)_$(VPN_IFACE_NAME).service $(DESTDIR)$(LIBDIR)/systemd/system
+	./scripts/dnsmasq_installer install '$(VPN_IFACE_NAME)' '$(PROJECT_NAME).dnsmasq' '$(DESTDIR)$(SYSCONFDIR)/dnsmasq.d'
 	systemctl daemon-reload
 	systemctl enable $(PROJECT_NAME)_$(VPN_IFACE_NAME).service
 	@echo "Files from build/reserve_ssh must be installed manually"
 	@echo "Router script is in build/router_sript"
-	@echo "If needed, move /usr/local/etc/dnsmasq.d/* to /etc/dnsmasq.d/*"
 	@echo "Reboot the system"
 
 uninstall:
 	-systemctl is-enabled $(PROJECT_NAME)_$(VPN_IFACE_NAME).service \
 		&& systemctl disable $(PROJECT_NAME)_$(VPN_IFACE_NAME).service
 	rm -f $(DESTDIR)$(BINDIR)/awgctl_$(VPN_IFACE_NAME)
-	rm -f $(DESTDIR)$(SYSCONFDIR)/dnsmasq.d/$(PROJECT_NAME)_$(VPN_IFACE_NAME).dnsmasq
 	rm -rf $(DESTDIR)$(PROJECT_DIR)
 	rm -f $(DESTDIR)$(LIBDIR)/systemd/system/$(PROJECT_NAME)_$(VPN_IFACE_NAME).service
+	./scripts/dnsmasq_installer uninstall '$(VPN_IFACE_NAME)' '$(PROJECT_NAME).dnsmasq' '$(DESTDIR)$(SYSCONFDIR)/dnsmasq.d'
 	@echo "Reserve ssh must be uninstalled manually"
-	@echo "If needed, remove /etc/dnsmasq.d/*.dnsmasq"
 	@echo "Reboot the system"
 
 clean:

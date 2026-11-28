@@ -1,0 +1,33 @@
+#!/bin/bash
+
+
+g_action="${1}"
+g_iface="${2}"
+g_dnsmasq_filename="${3}"
+g_install_dir="${4}"
+
+if [[ ${g_action} == "install" ]]; then
+	install -d "${g_install_dir}"
+	if [[ ! -f "${g_install_dir}/${g_dnsmasq_filename}" ]]; then
+		install -m 744 build/${g_dnsmasq_filename} ${g_install_dir}
+		sed -i '1i\###reference_counter=1' "${g_install_dir}/${g_dnsmasq_filename}"
+		exit 0
+	fi
+
+	tmp="$(grep '^###reference_counter=' "${g_install_dir}/${g_dnsmasq_filename}")"
+	cur_ref_counter="${tmp#*=}"
+	((cur_ref_counter++))
+	sed -i "s/^###reference_counter=.*/###reference_counter=${cur_ref_counter}/" "${g_install_dir}/${g_dnsmasq_filename}"
+	printf 'interface=%s\n' "${g_iface}" >> "${g_install_dir}/${g_dnsmasq_filename}"
+else
+	tmp="$(grep '^###reference_counter=' "${g_install_dir}/${g_dnsmasq_filename}")"
+	cur_ref_counter="${tmp#*=}"
+	((cur_ref_counter--))
+	if (( cur_ref_counter < 1 )); then
+		rm -f "${g_install_dir}/${g_dnsmasq_filename}"
+		exit 0
+	fi
+	sed -i "s/^###reference_counter=.*/###reference_counter=${cur_ref_counter}/" "${g_install_dir}/${g_dnsmasq_filename}"
+	sed -i "/^interface=${g_iface}/d" "${g_install_dir}/${g_dnsmasq_filename}"
+fi
+
