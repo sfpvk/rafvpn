@@ -41,10 +41,10 @@ install: all
 	install -m 700 build/awgctl_$(VPN_IFACE_NAME) $(DESTDIR)$(BINDIR)
 	install -m 600 build/{client_conf.tmpl,iface.conf} $(DESTDIR)$(PROJECT_DIR)
 	install -m 700 build/start_iface $(DESTDIR)$(PROJECT_DIR)
-	install -m 600 src/AllowedIPs $(DESTDIR)$(PROJECT_DIR)
 	install -m 600 scripts/function_library $(DESTDIR)$(PROJECT_DIR)
 	install -m 600 build/$(PROJECT_NAME)_$(VPN_IFACE_NAME).service $(DESTDIR)$(LIBDIR)/systemd/system
 	./scripts/dnsmasq_installer install '$(VPN_IFACE_NAME)' '$(PROJECT_NAME).dnsmasq' '$(DESTDIR)$(SYSCONFDIR)/dnsmasq.d'
+	paste -sd ',' src/AllowedIPs > $(DESTDIR)$(PROJECT_DIR)/AllowedIPs
 	systemctl daemon-reload
 	systemctl enable $(PROJECT_NAME)_$(VPN_IFACE_NAME).service
 	@echo "Files from build/reserve_ssh must be installed manually"

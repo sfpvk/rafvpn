@@ -37,6 +37,7 @@ else
 	echo "iface.conf.secret is missing, exit"
 	exit 1
 fi
+cp "${g_root}/../src/"{always_wan_local_hosts,ru_ipv4_list} "${g_root}/../build/router_script"
 
 prepare_iface_config() {
 	local private_key="$(awg genkey)"
