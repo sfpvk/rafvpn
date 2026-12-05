@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+#	awk -F '|' '$2=="RU" && $3=="ipv6" { print $4 "/" $5 }' "$1" > ipv6_list
+
+set -euo pipefail
+
+
+declare -A urls=(
+    [afrinic]="https://ftp.afrinic.net/pub/stats/afrinic"
+    [apnic]="https://ftp.apnic.net/stats/apnic"
+    [arin]="https://ftp.arin.net/pub/stats/arin"
+    [lacnic]="https://ftp.lacnic.net/pub/stats/lacnic"
+    [ripencc]="https://ftp.ripe.net/pub/stats/ripencc"
+)
+
+mkdir -p build
+
+for rir in "${!urls[@]}"; do
+    curl -fL \
+        "${urls[${rir}]}/delegated-${rir}-extended-latest" \
+        -o "build/delegated-${rir}-extended-latest"
+done
+
+rm -f build/rir_to_ru_list
+
+for rir in "${!urls[@]}"; do
+	awk -F '|' '$2=="RU" && $3=="ipv4" { print $4 "/" 32-int(log($5)/log(2)+0.5) }' \
+		"build/delegated-${rir}-extended-latest" >> build/rir_to_ru_list
+done
+

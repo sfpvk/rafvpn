@@ -1,2 +1,7 @@
 templates/iface.conf.secret
 build
+iplist/build
+iplist/compile_commands.json
+iplist/.cache
+iplist/.xmake
+iplist/ru_list/build
