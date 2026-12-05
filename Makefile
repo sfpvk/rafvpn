@@ -63,3 +63,6 @@ uninstall:
 
 clean:
 	rm -rf build
+	rm -rf iplist/.xmake
+	rm -rf iplist/build
+	rm -rf iplist/ru_list/build
