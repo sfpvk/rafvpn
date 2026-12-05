@@ -238,7 +238,7 @@ int main(int argc, char **argv)
 		interval_separate_set_t allowed_list;
 		for (const auto &seg : no_ru_list)
 			if (auto i = blocked_list.find(seg);  i != blocked_list.end())
-				allowed_list.add(*i);
+				allowed_list.add(seg);
 
 		std::vector<std::string> allowed_list_str;
 		for (const auto &i : allowed_list)
