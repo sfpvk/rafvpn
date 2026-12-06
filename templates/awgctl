@@ -86,7 +86,7 @@ add() {
 		sed -i '/^DNS *=.*$/d' "${l_new_config}"
 		printf 'AllowedIPs = %s\n' '0.0.0.0/0' >> "${l_new_config}"
 	else
-		printf 'AllowedIPs = %s, ' "${g_network}" >> "${l_new_config}"
+		printf 'AllowedIPs = %s,' "${g_network}" >> "${l_new_config}"
 		cat "${g_project_dir}/AllowedIPs" >> "${l_new_config}"
 	fi
 
