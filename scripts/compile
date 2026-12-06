@@ -29,6 +29,12 @@ g_server_public_key=
 source "${g_root}/function_library"
 
 
+if ! [[ -f "${g_root}/../src/AllowedIPs" ]] \
+	||  ! [[ -f "${g_root}/../src/ru_ipv4_list" ]]; then
+	echo "Generate src/AllowedIPs and src/ru_ipv4_list first, exit"
+	exit 1
+fi
+
 mkdir -p "${g_root}/../build"
 cp -r "${g_root}/../templates/"* "${g_root}/../build"
 if [[ -f "${g_root}/../build/iface.conf.secret" ]]; then

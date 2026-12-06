@@ -1,5 +1,7 @@
 templates/iface.conf.secret
 build
+src/AllowedIPs
+src/ru_ipv4_list
 iplist/build
 iplist/compile_commands.json
 iplist/.cache
