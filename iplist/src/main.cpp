@@ -143,7 +143,8 @@ void help()
 {
 	std::cerr <<
 	R"(	-b file with blocked ips
-	-r file with ru networks)";
+	-r file with ru networks
+	-s server ip address. It will be excluded from AllowedIPs)";
 }
 
 std::string no_public_networks(R"(
@@ -169,9 +170,10 @@ int main(int argc, char **argv)
 {
 	std::string blocked_list_file;
 	std::string ru_list_file;
+	std::string server_ip;
 	bool show_help = false;
 
-	for (int opt; (opt = getopt(argc, argv, "b:r:h")) != -1;)
+	for (int opt; (opt = getopt(argc, argv, "b:r:s:h")) != -1;)
 	{
 		switch (opt) {
 		case 'b':
@@ -179,6 +181,9 @@ int main(int argc, char **argv)
 			break;
 		case 'r':
 			ru_list_file = optarg;
+			break;
+		case 's':
+			server_ip = optarg;
 			break;
 		case 'h':
 			show_help = true;
@@ -194,20 +199,25 @@ int main(int argc, char **argv)
 		return 0;
 	}
 
-	if (blocked_list_file.empty() || ru_list_file.empty())
+	if (blocked_list_file.empty() || ru_list_file.empty()
+			||  server_ip.empty())
 	{
-		std::cerr << "Error: -b and -r are required\n";
+		std::cerr << "Error: -b, -r and -s are required\n";
 		return 1;
 	}
 
 	interval_set_t no_public_networks_list =
 		create_interval_set(no_public_networks);
 
+	interval_set_t server_ip_list =
+		create_interval_set(server_ip);
+
 	interval_set_t blocked_list =
 		create_interval_set(blocked_list_file.c_str());
 
 	interval_set_t ru_list = create_interval_set(ru_list_file.c_str());
 	ru_list -= no_public_networks_list;
+	ru_list += server_ip_list;
 
 	interval_separate_set_t no_ru_list;
 	if (true) {
