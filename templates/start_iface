@@ -26,7 +26,7 @@ if [[ ${g_is_router_net} != "1" ]]; then
 	ipset add "allowed_${g_vpn_iface_name}" ${g_network}
 	while read -r line; do
 		ipset add "allowed_${g_vpn_iface_name}" ${line}
-	done < <(cat "${g_project_dir}/AllowedIPs" | sed 's/, /\n/g')
+	done < <(cat "${g_project_dir}/AllowedIPs" | sed 's/,/\n/g')
 fi
 
 echo '1' > /proc/sys/net/ipv4/ip_forward
