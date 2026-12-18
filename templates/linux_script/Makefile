@@ -6,7 +6,7 @@ SHELL         := /bin/bash
 
 PROJECT_NAME := --PROJECT_NAME--
 LOCAL_NETWORK := 192.168.1.0/24
-SERVER_PHYSICAL_IPV4 := --SERVER_PHYSICAL_IPV4--
+#SERVER_PHYSICAL_IPV4 := --SERVER_PHYSICAL_IPV4--
 VPN_SERVER_IP := --VPN_SERVER_IP--
 
 
@@ -21,10 +21,9 @@ all: clean
 	sed -i "s/--PROJECT_NAME_SEC--/$(PROJECT_NAME)/" build/start_iface
 	sed -i "s|--SERVER_VPN_IP--|$(VPN_SERVER_IP)|" build/start_iface
 	sed -i "s|--PROJECT_DIR--|$(PROJECT_DIR)|" build/systemd.service
-	printf "%s\n%s/32\n" "$(LOCAL_NETWORK)" "$(SERVER_PHYSICAL_IPV4)" >> build/ru_ipv4_list
+	printf "%s\n" "$(LOCAL_NETWORK)" >> build/ru_ipv4_list
 
 install: all
-	install -d $(DESTDIR)$(BINDIR)
 	install -d $(DESTDIR)$(LIBDIR)/systemd/system
 	install -d $(DESTDIR)$(PROJECT_DIR)
 	install -m 700 build/start_iface $(DESTDIR)$(PROJECT_DIR)

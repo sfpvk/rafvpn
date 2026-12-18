@@ -1,4 +1,6 @@
 [Unit]
+Requires=systemd-resolved.service
+After=systemd-resolved.service
 After=default.target
 
 [Service]

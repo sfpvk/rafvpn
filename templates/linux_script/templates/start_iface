@@ -22,14 +22,14 @@ sed '/^Address *=.*/d' "${g_conf_base}" > "${g_conf_file}"
 sed -i '/^DNS *=.*/d' "${g_conf_file}"
 sed -i '/^MTU *=.*/d' "${g_conf_file}"
 
-rm -f /etc/resolv.conf
-echo "nameserver ${g_vpn_server_ip%/*}" > /etc/resolv.conf
-
 ip link add dev "${g_vpn_iface_name}" type amneziawg
 ip link set mtu "${g_mtu}" dev "${g_vpn_iface_name}"
 ip address add dev "${g_vpn_iface_name}" "${g_host_ip}"
 awg setconf "${g_vpn_iface_name}" "${g_conf_file}"
 ip link set up dev "${g_vpn_iface_name}"
+
+resolvectl dns "${g_vpn_iface_name}" "${g_vpn_server_ip%/*}"
+resolvectl domain "${g_vpn_iface_name}" '~.'
 
 ipset create "non_allowed_${g_vpn_iface_name}" hash:net family inet
 while read -r line; do
