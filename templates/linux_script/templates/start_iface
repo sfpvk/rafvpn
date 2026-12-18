@@ -1,0 +1,45 @@
+#!/bin/bash
+
+shopt -s nullglob
+
+g_root="$(cd "$(dirname "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
+g_project_name='--PROJECT_NAME_SEC--'
+g_vpn_server_ip='--SERVER_VPN_IP--'
+
+g_conf_base=("${g_root}"/*.conf)
+g_conf_base="${g_conf_base[0]}"
+if [[ -z "${g_conf_base}" ]]; then
+    echo "config file is not found, exit"
+	exit 1
+fi
+
+g_vpn_iface_name="${g_project_name}_iface"
+g_host_ip=$(grep '^Address *=.*' "${g_conf_base}" | sed 's/Address *= *//')
+g_mtu=$(grep '^MTU *=.*' "${g_conf_base}" | sed 's/MTU *= *//')
+
+g_conf_file="${g_root}/iface_conf"
+sed '/^Address *=.*/d' "${g_conf_base}" > "${g_conf_file}"
+sed -i '/^DNS *=.*/d' "${g_conf_file}"
+sed -i '/^MTU *=.*/d' "${g_conf_file}"
+
+rm -f /etc/resolv.conf
+echo "nameserver ${g_vpn_server_ip%/*}" > /etc/resolv.conf
+
+ip link add dev "${g_vpn_iface_name}" type amneziawg
+ip link set mtu "${g_mtu}" dev "${g_vpn_iface_name}"
+ip address add dev "${g_vpn_iface_name}" "${g_host_ip}"
+awg setconf "${g_vpn_iface_name}" "${g_conf_file}"
+ip link set up dev "${g_vpn_iface_name}"
+
+ipset create "non_allowed_${g_vpn_iface_name}" hash:net family inet
+while read -r line; do
+	ipset add "non_allowed_${g_vpn_iface_name}" "${line}"
+done < "${g_root}/ru_ipv4_list"
+
+iptables -t mangle -A OUTPUT \
+    -m set ! --match-set "non_allowed_${g_vpn_iface_name}" dst \
+    -j MARK --set-mark 0x1
+ip route add default via "${g_vpn_server_ip%/*}" dev "${g_vpn_iface_name}" table 100
+ip rule add priority 100 fwmark 0x1/0x1 lookup 100
+
+iptables -t nat -A POSTROUTING -o "${g_vpn_iface_name}" -j SNAT --to-source ${g_host_ip%%/*}

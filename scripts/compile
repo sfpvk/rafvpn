@@ -43,7 +43,6 @@ else
 	echo "iface.conf.secret is missing, exit"
 	exit 1
 fi
-cp "${g_root}/../src/"{always_wan_local_hosts,ru_ipv4_list} "${g_root}/../build/router_script"
 
 prepare_iface_config() {
 	local private_key="$(awg genkey)"
@@ -145,6 +144,7 @@ prepare_dnsmasq_conf() {
 prepare_dnsmasq_conf
 
 prepare_router_script() {
+	cp "${g_root}/../src/"{always_wan_local_hosts,ru_ipv4_list} "${g_root}/../build/router_script"
 	local host_ip=
 	if ! host_ip=$(compose_host_ip_address "${g_network}" 1); then
 		echo 'The server address could not be generated, exit'
@@ -159,3 +159,19 @@ prepare_router_script() {
 	substitute_in_template_file "${g_root}/../build/router_script/raf_routing_mode" substitute_params
 }
 prepare_router_script
+
+prepare_linux_script() {
+	cp "${g_root}/../src/ru_ipv4_list" "${g_root}/../build/linux_script/templates"
+	local host_ip=
+	if ! host_ip=$(compose_host_ip_address "${g_network}" 1); then
+		echo 'The server address could not be generated, exit'
+		return 1
+	fi
+	local -A substitute_params=(
+		[--PROJECT_NAME--]="${g_project_name}"
+		[--VPN_SERVER_IP--]="${host_ip}"
+		[--SERVER_PHYSICAL_IPV4--]="${g_physical_ipv4}"
+	)
+	substitute_in_template_file "${g_root}/../build/linux_script/Makefile" substitute_params
+}
+prepare_linux_script

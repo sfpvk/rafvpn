@@ -7,3 +7,4 @@ iplist/compile_commands.json
 iplist/.cache
 iplist/.xmake
 iplist/ru_list/build
+templates/linux_script/build

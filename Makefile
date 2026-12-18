@@ -49,6 +49,7 @@ install: all
 	systemctl enable $(PROJECT_NAME)_$(VPN_IFACE_NAME).service
 	@echo "Files from build/reserve_ssh must be installed manually"
 	@echo "Router script is in build/router_sript"
+	@echo "Linux script is in build/linux_sript"
 	@echo "Reboot the system"
 
 uninstall:
